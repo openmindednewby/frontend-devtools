@@ -5,6 +5,7 @@ import type { Baseline, CountChange, GateReport, LintResultLike } from './countG
 import type { GateArgs } from './gateArgs';
 
 import { compareBaseline, countViolations, gatePasses, totalsPerRule } from './countGate';
+import { runDryStep } from './dryStep';
 import { parseGateArgs } from './gateArgs';
 import { GateMode } from './GateMode';
 import { parseLintArgs } from './lintArgs';
@@ -55,7 +56,8 @@ async function lint(args: GateArgs): Promise<number> {
     process.stdout.write(`eslint failed: ${ungated.errors} errors, ${ungated.warnings} warnings outside the gate (max-warnings ${maxWarnings})\n`);
   }
   const gateResult = check(args.baseline, countViolations(run.results, args.root));
-  return lintFails ? EXIT_GATE_FAILED : gateResult;
+  const dryPasses = runDryStep(args.root);
+  return lintFails || !dryPasses ? EXIT_GATE_FAILED : gateResult;
 }
 
 async function run(argv: string[]): Promise<number> {
