@@ -38,6 +38,16 @@ function importedName(specifier) {
   return specifier.imported.name ?? specifier.imported.value;
 }
 
+const warnedKeys = new Set();
+
+function warnUnknownKeys(keys) {
+  for (const key of keys) {
+    if (key in SHARED_PARTS || warnedKeys.has(key)) continue;
+    warnedKeys.add(key);
+    console.warn(`no-raw-primitive: frozen key "${key}" is unknown to this version and is ignored; known keys: ${Object.keys(SHARED_PARTS).join(', ')}`);
+  }
+}
+
 function requiredModule(init) {
   if (init?.type !== 'CallExpression' || init.callee.type !== 'Identifier' || init.callee.name !== 'require') return undefined;
   const [arg] = init.arguments;
@@ -65,7 +75,7 @@ const rule = {
         properties: {
           frozen: {
             type: 'object',
-            additionalProperties: { type: 'array', items: { enum: Object.keys(SHARED_PARTS) } },
+            additionalProperties: { type: 'array', items: { type: 'string' } },
           },
         },
         additionalProperties: false,
@@ -79,6 +89,7 @@ const rule = {
     const file = relativeFile(context);
     if (PACKAGE_PATH.test(toPosix(context.filename ?? context.getFilename()))) return {};
     const allowed = new Set((context.options[0]?.frozen ?? {})[file] ?? []);
+    warnUnknownKeys(allowed);
 
     const namespaces = new Set();
     const members = [];
