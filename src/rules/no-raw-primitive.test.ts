@@ -32,6 +32,7 @@ ruleTester.run('no-raw-primitive', rule, {
     { code: "const { View } = require('react-native');" },
     { code: "import { Pressable } from 'react-native';", filename: PACKAGE_FILE },
     { code: "export type { PressableProps } from 'react-native';" },
+    { code: "import { Modal } from 'react-native';", filename: APP_FILE, options: [{ frozen: { [APP_FILE]: ['Modal', 'NotAPart'] } }] },
     { code: "const RN = require('react-native'); const os = RN.Platform.OS;" },
   ],
   invalid: [
@@ -80,5 +81,25 @@ describe('no-raw-primitive message', () => {
     });
 
     expect(message.message).toMatch(/Button.*IconButton.*ListRow/);
+  });
+});
+
+describe('no-raw-primitive unknown frozen key', () => {
+  it('with a frozen key the rule does not know, warns once and still lints', () => {
+    const warn = jest.spyOn(console, 'warn').mockImplementation(() => undefined);
+    const linter = new Linter({ configType: 'eslintrc' });
+    linter.defineRule('no-raw-primitive', rule as never);
+    linter.defineParser('ts', require('@typescript-eslint/parser'));
+    const config = {
+      parser: 'ts',
+      parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
+      rules: { 'no-raw-primitive': ['error', { frozen: { [APP_FILE]: ['FutureKey'] } }] },
+    } as never;
+
+    const messages = linter.verify("import { Modal } from 'react-native';", config, APP_FILE);
+    linter.verify("import { Modal } from 'react-native';", config, APP_FILE);
+
+    expect({ errors: messages.length, warned: warn.mock.calls.filter((call) => String(call[0]).includes('FutureKey')).length }).toEqual({ errors: 1, warned: 1 });
+    warn.mockRestore();
   });
 });
