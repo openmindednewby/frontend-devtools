@@ -25,6 +25,7 @@ import noOptionalUndefined from '../rules/no-optional-undefined.js';
 import noProductImportsInShared from '../rules/no-product-imports-in-shared.js';
 import noRawBackendFetch from '../rules/no-raw-backend-fetch.js';
 import noRawColorLiteral from '../rules/no-raw-color-literal.js';
+import noRawPrimitive from '../rules/no-raw-primitive.js';
 import noReimplementedPackage from '../rules/no-reimplemented-package.js';
 import preferConstEnum from '../rules/prefer-const-enum.js';
 import queryKeyFactory from '../rules/query-key-factory.js';
@@ -58,6 +59,7 @@ const ruleModules: readonly SingleRulePlugin[] = [
   noProductImportsInShared,
   noRawBackendFetch,
   noRawColorLiteral,
+  noRawPrimitive,
   noReimplementedPackage,
   preferConstEnum,
   queryKeyFactory,
