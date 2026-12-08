@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 ## [Unreleased]
 
 ### Added
+- eslint: `no-raw-primitive` bans RN `Pressable` and `TouchableOpacity` / `TouchableHighlight` / `TouchableWithoutFeedback` (frozen key `Pressable`, message names ui-buttons Button / IconButton, ui-layout ListRow / Tabs, ui-media AssetTile) and closes the bypasses: `require('react-native')` destructuring and whole-module bindings, `import * as RN` / default import then `RN.<Primitive>` or `<RN.Primitive>`, `export { Modal } from 'react-native'`, `export * from` either module, `require` / `import()` of `react-native-svg` (D-ATOM-2 "Ban raw Pressable with a frozen baseline").
 - eslint: `no-raw-primitive` rule and opt-in `primitivesConfig` (UI-PKG-FIRST-1 amendment D-ATOM-1 "Rule home for the atomic/shared-UI amendment"). App code that imports RN `Modal` or `TextInput`, imports `react-native-svg`, or sets `position: 'sticky'` fails with a message naming the shared part to use. `frozen` maps a file path (relative to the lint cwd) to the primitives it may keep; files under `NpmPackages/packages/` are skipped.
 
 ### Fixed
