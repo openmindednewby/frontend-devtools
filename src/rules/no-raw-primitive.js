@@ -3,8 +3,19 @@ const SHARED_PARTS = {
   TextInput: '@dloizides/ui-forms ThemedTextInput or FormField',
   'react-native-svg': '@dloizides/ui-icons SvgIcon',
   sticky: '@dloizides/ui-layout SideDock, StickyActionBar or StickyPreview',
+  Pressable: '@dloizides/ui-buttons Button or IconButton, ui-layout ListRow or Tabs, ui-media AssetTile (a scrim belongs to ui-layout SideSheet)',
+  'react-native': 'named imports, so each primitive meets its shared ui-* part',
 };
-const RN_PRIMITIVES = new Set(['Modal', 'TextInput']);
+const RN_PRIMITIVES = new Map([
+  ['Modal', 'Modal'],
+  ['TextInput', 'TextInput'],
+  ['Pressable', 'Pressable'],
+  ['TouchableOpacity', 'Pressable'],
+  ['TouchableHighlight', 'Pressable'],
+  ['TouchableWithoutFeedback', 'Pressable'],
+]);
+const RN = 'react-native';
+const SVG = 'react-native-svg';
 const PACKAGE_PATH = /\/NpmPackages\/packages\//;
 const BACKSLASH = String.fromCharCode(92);
 
@@ -25,6 +36,16 @@ function isTypeOnly(declaration, specifier) {
 function importedName(specifier) {
   if (specifier.type !== 'ImportSpecifier') return undefined;
   return specifier.imported.name ?? specifier.imported.value;
+}
+
+function requiredModule(init) {
+  if (init?.type !== 'CallExpression' || init.callee.type !== 'Identifier' || init.callee.name !== 'require') return undefined;
+  const [arg] = init.arguments;
+  return arg?.type === 'Literal' ? arg.value : undefined;
+}
+
+function propertyName(node) {
+  return node.key?.name ?? node.key?.value;
 }
 
 function isStickyPosition(node) {
@@ -59,21 +80,67 @@ const rule = {
     if (PACKAGE_PATH.test(toPosix(context.filename ?? context.getFilename()))) return {};
     const allowed = new Set((context.options[0]?.frozen ?? {})[file] ?? []);
 
-    function report(node, primitive) {
-      if (allowed.has(primitive)) return;
-      context.report({ node, messageId: 'rawPrimitive', data: { primitive, part: SHARED_PARTS[primitive] } });
+    const namespaces = new Set();
+    const members = [];
+
+    function report(node, name) {
+      const key = RN_PRIMITIVES.get(name) ?? name;
+      if (allowed.has(key)) return;
+      context.report({ node, messageId: 'rawPrimitive', data: { primitive: name, part: SHARED_PARTS[key] } });
+    }
+
+    function reportPrimitive(node, name) {
+      if (RN_PRIMITIVES.has(name)) report(node, name);
     }
 
     return {
       ImportDeclaration(node) {
-        if (node.source.value === 'react-native-svg' && node.importKind !== 'type') {
-          report(node, 'react-native-svg');
+        if (node.importKind === 'type') return;
+        if (node.source.value === SVG) {
+          report(node, SVG);
           return;
         }
-        if (node.source.value !== 'react-native') return;
+        if (node.source.value !== RN) return;
         for (const specifier of node.specifiers) {
-          const name = importedName(specifier);
-          if (RN_PRIMITIVES.has(name) && !isTypeOnly(node, specifier)) report(specifier, name);
+          if (specifier.type !== 'ImportSpecifier') namespaces.add(specifier.local.name);
+          else if (!isTypeOnly(node, specifier)) reportPrimitive(specifier, importedName(specifier));
+        }
+      },
+      VariableDeclarator(node) {
+        const source = requiredModule(node.init);
+        if (source === SVG) report(node, SVG);
+        if (source !== RN) return;
+        if (node.id.type === 'Identifier') namespaces.add(node.id.name);
+        if (node.id.type !== 'ObjectPattern') return;
+        for (const property of node.id.properties) {
+          if (property.type === 'Property') reportPrimitive(property, propertyName(property));
+        }
+      },
+      ExportNamedDeclaration(node) {
+        if (node.exportKind === 'type' || !node.source) return;
+        if (node.source.value === SVG) report(node, SVG);
+        if (node.source.value !== RN) return;
+        for (const specifier of node.specifiers) {
+          if (specifier.exportKind !== 'type') reportPrimitive(specifier, specifier.local.name ?? specifier.local.value);
+        }
+      },
+      ExportAllDeclaration(node) {
+        if (node.exportKind !== 'type' && (node.source.value === SVG || node.source.value === RN)) report(node, node.source.value);
+      },
+      ImportExpression(node) {
+        if (node.source.type === 'Literal' && node.source.value === SVG) report(node, SVG);
+      },
+      MemberExpression(node) {
+        if (node.object.type === 'Identifier' && !node.computed) members.push({ node, owner: node.object.name, name: node.property.name });
+      },
+      JSXMemberExpression(node) {
+        if (node.parent.type === 'JSXOpeningElement' && node.object.type === 'JSXIdentifier') {
+          members.push({ node, owner: node.object.name, name: node.property.name });
+        }
+      },
+      'Program:exit'() {
+        for (const member of members) {
+          if (namespaces.has(member.owner)) reportPrimitive(member.node, member.name);
         }
       },
       Property(node) {

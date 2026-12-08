@@ -1,4 +1,4 @@
-import { RuleTester } from 'eslint';
+import { Linter, RuleTester } from 'eslint';
 
 import plugin from './no-raw-primitive.js';
 
@@ -25,6 +25,14 @@ ruleTester.run('no-raw-primitive', rule, {
     { code: "import { Modal } from 'react-native';", filename: PACKAGE_FILE },
     { code: "import { Modal } from 'react-native';", filename: APP_FILE, options: [{ frozen: { [APP_FILE]: ['Modal'] } }] },
     { code: "const s = { position: 'sticky' };", filename: APP_FILE, options: [{ frozen: { [APP_FILE]: ['sticky'] } }] },
+    { code: "import { Pressable } from 'react-native';", filename: APP_FILE, options: [{ frozen: { [APP_FILE]: ['Pressable'] } }] },
+    { code: "import * as RN from 'react-native'; const os = RN.Platform.OS;" },
+    { code: "import type { PressableProps } from 'react-native';" },
+    { code: "export { View } from 'react-native';" },
+    { code: "const { View } = require('react-native');" },
+    { code: "import { Pressable } from 'react-native';", filename: PACKAGE_FILE },
+    { code: "export type { PressableProps } from 'react-native';" },
+    { code: "const RN = require('react-native'); const os = RN.Platform.OS;" },
   ],
   invalid: [
     { code: "import { Modal } from 'react-native';", errors: RAW },
@@ -35,6 +43,19 @@ ruleTester.run('no-raw-primitive', rule, {
     { code: "import { Modal, TextInput } from 'react-native';", errors: [...RAW, ...RAW] },
     { code: "import { TextInput } from 'react-native';", filename: APP_FILE, options: [{ frozen: { [APP_FILE]: ['Modal'] } }], errors: RAW },
     { code: "import { Modal } from 'react-native';", filename: 'src/screens/Other.tsx', options: [{ frozen: { [APP_FILE]: ['Modal'] } }], errors: RAW },
+    { code: "import { Pressable } from 'react-native';", errors: RAW },
+    { code: "import { TouchableOpacity } from 'react-native';", errors: RAW },
+    { code: "const { Modal } = require('react-native');", errors: RAW },
+    { code: "const RN = require('react-native'); const el = <RN.Modal />;", errors: RAW },
+    { code: "import * as RN from 'react-native'; const x = RN.TextInput;", errors: RAW },
+    { code: "import * as RN from 'react-native'; const el = <RN.Pressable />;", errors: RAW },
+    { code: "import RN from 'react-native'; const el = <RN.Modal />;", errors: RAW },
+    { code: "export { Modal } from 'react-native';", errors: RAW },
+    { code: "export * from 'react-native-svg';", errors: RAW },
+    { code: "export * from 'react-native';", errors: RAW },
+    { code: "const s = import('react-native-svg');", errors: RAW },
+    { code: "const Svg = require('react-native-svg');", errors: RAW },
+    { code: "import { Pressable } from 'react-native';", filename: APP_FILE, options: [{ frozen: { [APP_FILE]: ['Modal'] } }], errors: RAW },
   ],
 });
 
@@ -45,5 +66,19 @@ describe('no-raw-primitive message', () => {
     const message = messages.rawPrimitive;
 
     expect(message).toContain('{{part}}');
+  });
+
+  it('with a raw Pressable, names Button, IconButton and ListRow', () => {
+    const linter = new Linter({ configType: 'eslintrc' });
+    linter.defineRule('no-raw-primitive', rule as never);
+    linter.defineParser('ts', require('@typescript-eslint/parser'));
+
+    const [message] = linter.verify("import { Pressable } from 'react-native';", {
+      parser: 'ts',
+      parserOptions: { ecmaVersion: 2022, sourceType: 'module' },
+      rules: { 'no-raw-primitive': 'error' },
+    });
+
+    expect(message.message).toMatch(/Button.*IconButton.*ListRow/);
   });
 });
