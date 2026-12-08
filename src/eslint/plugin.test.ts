@@ -29,6 +29,7 @@ const EXPECTED_RULE_NAMES = [
   'no-product-imports-in-shared',
   'no-raw-backend-fetch',
   'no-raw-color-literal',
+  'no-raw-primitive',
   'no-reimplemented-package',
   'prefer-const-enum',
   'query-key-factory',
@@ -38,7 +39,7 @@ const EXPECTED_RULE_NAMES = [
 ].sort();
 
 describe('frontend-devtools eslint plugin', () => {
-  it('exposes all 28 shared rules', () => {
+  it('exposes all 29 shared rules', () => {
     expect(ruleNames).toEqual(EXPECTED_RULE_NAMES);
   });
 

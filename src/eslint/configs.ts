@@ -85,3 +85,13 @@ export const composeConfig: FlatConfig = {
     '@dloizides/max-component-props': 'error',
   },
 };
+
+export const PRIMITIVE_RULE_NAMES: readonly string[] = ['no-raw-primitive'];
+
+/** UI-PKG-FIRST-1: app code never uses a raw primitive a ui-* part wraps. Opt-in; pass `frozen` for existing uses. */
+export const primitivesConfig: FlatConfig = {
+  plugins: commentsConfig.plugins,
+  rules: {
+    '@dloizides/no-raw-primitive': 'error',
+  },
+};
